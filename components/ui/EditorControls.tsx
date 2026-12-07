@@ -1,5 +1,5 @@
 import React from 'react';
-import { LucideIcon } from 'lucide-react';
+import { LucideIcon, ChevronDown, RotateCcw } from 'lucide-react';
 import { motion } from 'motion/react';
 
 // Extracted from App.tsx, which had grown to 5,200 lines. Everything here is
@@ -203,3 +203,47 @@ export const ThemeSwitch = React.memo(({ isDarkMode, toggle }: { isDarkMode: boo
     </div>
   );
 });
+
+// A collapsible group for long control panels: header toggles the body, and an
+// optional reset icon in the header puts just that group back to defaults.
+export function PanelSection({ title, icon, defaultOpen = false, onReset, children }: {
+  title: string;
+  icon: React.ReactNode;
+  defaultOpen?: boolean;
+  onReset?: () => void;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = React.useState(defaultOpen);
+  return (
+    <section className="rounded-xl border border-white/5 bg-white/[0.02]">
+      <div className="flex items-center gap-1 pr-2">
+        <button
+          onClick={() => setOpen(o => !o)}
+          aria-expanded={open}
+          className="flex flex-1 items-center gap-2 px-3 py-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-left"
+          style={{ color: open ? UI.ink : UI.muted }}
+        >
+          {icon}
+          <span className="flex-1">{title}</span>
+          <ChevronDown size={14} className={`transition-transform duration-200 ${open ? 'rotate-180' : ''}`} />
+        </button>
+        {onReset && (
+          <button
+            onClick={onReset}
+            title={`Redefinir ${title.toLowerCase()}`} aria-label={`Redefinir ${title.toLowerCase()}`}
+            className="p-1.5 rounded-full hover:bg-white/10 transition-colors"
+            style={{ color: UI.muted }}
+          >
+            <RotateCcw size={12} />
+          </button>
+        )}
+      </div>
+      {open && <div className="space-y-3 px-3 pb-4">{children}</div>}
+    </section>
+  );
+}
+
+// Small caption separating sub-groups inside a PanelSection.
+export const SubLabel = ({ children }: { children: React.ReactNode }) => (
+  <div className="pt-1 text-[10px] uppercase tracking-wider text-slate-500">{children}</div>
+);

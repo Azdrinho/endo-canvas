@@ -18,7 +18,8 @@ import {
   INITIAL_EMPLOYEES, INITIAL_CONFIG, MONTHS, SOCIAL_NETWORKS, TEMPLATE_LIST,
   calculateTenure, asBrandKey, supportsGroupMode, groupLimitFor, readPanStepFactor,
 } from './lib/constants';
-import { UI, SidebarTabButton, OptionToggleGroup, SliderRow, ThemeSwitch } from './components/ui/EditorControls';
+import { UI, SidebarTabButton, OptionToggleGroup, SliderRow, ThemeSwitch, PanelSection, SubLabel } from './components/ui/EditorControls';
+import { ProviderWizard } from './components/ProviderWizard';
 import { MorphingCanvas, RichTextField } from './components/CardCanvas';
 
 type EditorTab = 'DATA' | 'TEMPLATES' | 'IMPORT' | 'IMAGES' | 'SETTINGS';
@@ -533,6 +534,17 @@ export default function App() {
       logoBoxRadius: 40,
       thumbnails: ['', '', '', '', '', ''],
       gridConfigs: {} // Initialize empty
+  });
+
+  // Guided setup step for New Provider (null = full panel). Opens on a card
+  // that has no logo or games yet, read straight from the saved draft since
+  // providerData is restored after mount.
+  const [providerWizardStep, setProviderWizardStep] = useState<number | null>(() => {
+      try {
+          const saved = JSON.parse(localStorage.getItem('end-provider-data') || 'null');
+          const empty = !saved || (!saved.logo && !(saved.thumbnails || []).some(Boolean));
+          return empty ? 0 : null;
+      } catch { return 0; }
   });
 
   const [isMonthView, setIsMonthView] = useState<boolean>(false);
@@ -2803,275 +2815,194 @@ export default function App() {
            {activeTab === 'DATA' && (
             <div className="space-y-4 animate-in slide-in-from-left-4 duration-300 pt-2">
                {/* Data Sidebar Content */}
-               {isNewProvider ? (
-                   <div className="space-y-4 animate-in slide-in-from-right-8 duration-300">
-                        {/* Panel is grouped by what each control acts on —
-                            provider identity, the logo composition, the Gator
-                            logo, background art, and the game grid — rather
-                            than in the order features happened to be added. */}
-                        <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-2 flex items-center gap-2" style={{ color: UI.muted }}><Gamepad2 size={16}/> Provedor</h3>
+               {isNewProvider && providerWizardStep !== null ? (
+                   <ProviderWizard
+                       step={providerWizardStep}
+                       setStep={setProviderWizardStep}
+                       data={providerData}
+                       setData={setProviderData}
+                       grid={activeGridConfig}
+                       updateGrid={updateGridConfig}
+                       onUpload={(field, index) => handleImageUploadTrigger('PROVIDER', field, index)}
+                       onFinish={() => setProviderWizardStep(null)}
+                   />
+               ) : isNewProvider ? (
+                   <div className="space-y-2 animate-in slide-in-from-right-8 duration-300">
+                        <button
+                            onClick={() => setProviderWizardStep(0)}
+                            className="w-full mb-1 flex items-center justify-center gap-2 rounded-full py-2 text-[11px] font-semibold transition-colors hover:bg-white/10"
+                            style={{ background: UI.track, color: UI.ink }}
+                        >
+                            <Sparkles size={12}/> Montar passo a passo
+                        </button>
+                        {/* Grouped by intent: what changes every post (Conteúdo)
+                            is open on top; layout and background fine-tuning are
+                            collapsed below, each with its own reset. */}
 
-                        {/* Name Input */}
-                        <div className={`flex items-center px-3 py-2.5 rounded-lg border border-transparent bg-[#262626]`}>
-                           <User size={16} className="opacity-40 mr-3 text-white" />
-                           <input 
-                             value={providerData.name} 
-                             onChange={(e) => setProviderData({...providerData, name: e.target.value})} 
-                             className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30" 
-                             placeholder="Provider Name" 
-                           />
-                        </div>
+                        {/* CONTEÚDO — name, logo, games */}
+                        <PanelSection title="Conteúdo" icon={<Gamepad2 size={14}/>} defaultOpen>
+                            <div className="flex items-center px-3 py-2.5 rounded-lg bg-[#262626]">
+                               <User size={16} className="opacity-40 mr-3 text-white" />
+                               <input
+                                 value={providerData.name}
+                                 onChange={(e) => setProviderData({...providerData, name: e.target.value})}
+                                 className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30"
+                                 placeholder="Nome do provedor"
+                               />
+                            </div>
 
-                        {/* Logo Input */}
-                        <div className={`flex items-center px-3 py-2.5 rounded-lg border border-transparent bg-[#262626] gap-2`}>
-                           <ImageIcon size={16} className="opacity-40 text-white shrink-0" />
-                           <input 
-                             value={providerData.logo} 
-                             onChange={(e) => setProviderData({...providerData, logo: e.target.value})} 
-                             className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30" 
-                             placeholder="Provider Logo URL" 
-                           />
-                           <button 
-                              onClick={() => handleImageUploadTrigger('PROVIDER', 'logo')} 
-                              className="p-1.5 rounded-full hover:opacity-90 shrink-0" style={{ background: UI.fill, color: UI.ink }}
-                              title="Upload Logo" aria-label="Upload Logo"
-                           >
-                              <Upload size={14} />
-                           </button>
-                        </div>
-                        
-                        {/* Logo Scale + the rounding of the box it sits in */}
-                        <div className="px-1 space-y-3">
+                            <div className="flex items-center px-3 py-2.5 rounded-lg bg-[#262626] gap-2">
+                               <ImageIcon size={16} className="opacity-40 text-white shrink-0" />
+                               <input
+                                 value={providerData.logo}
+                                 onChange={(e) => setProviderData({...providerData, logo: e.target.value})}
+                                 className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30"
+                                 placeholder="URL do logo do provedor"
+                               />
+                               <button
+                                  onClick={() => handleImageUploadTrigger('PROVIDER', 'logo')}
+                                  className="p-1.5 rounded-full hover:opacity-90 shrink-0" style={{ background: UI.fill, color: UI.ink }}
+                                  title="Enviar logo" aria-label="Enviar logo"
+                               >
+                                  <Upload size={14} />
+                               </button>
+                            </div>
+
+                            {/* Paint the logo white — for dark/single-color logos that
+                                would otherwise vanish against the dark logo box. */}
+                            <label className="flex items-center justify-between cursor-pointer px-1">
+                                <span className="text-xs text-slate-400">Logo em branco <span className="text-slate-600">· para logos escuros</span></span>
+                                <ThemeSwitch
+                                    isDarkMode={!!providerData.logoWhite}
+                                    toggle={() => setProviderData({...providerData, logoWhite: !providerData.logoWhite})}
+                                />
+                            </label>
+
+                            <div className="flex items-center justify-between pt-2">
+                               <SubLabel>Miniaturas dos jogos</SubLabel>
+                               <button onClick={handleAddThumbnail} className="text-xs px-2 py-1 rounded-full flex items-center gap-1 hover:opacity-90 transition-opacity" style={{ background: UI.fill, color: UI.ink }}>
+                                  <Plus size={12}/> Adicionar
+                               </button>
+                            </div>
+                            <div className="space-y-2">
+                                {providerData.thumbnails.map((thumb, i) => (
+                                    <div key={i} className="flex items-center px-3 py-2 rounded-lg bg-[#262626] gap-2 group">
+                                        <span className="text-[10px] text-white/40 font-mono w-4">{i + 1}</span>
+                                        <input
+                                          value={thumb}
+                                          onChange={(e) => {
+                                              const newThumbs = [...providerData.thumbnails];
+                                              newThumbs[i] = e.target.value;
+                                              setProviderData({...providerData, thumbnails: newThumbs});
+                                          }}
+                                          className="bg-transparent outline-none w-full text-xs font-medium text-white placeholder:text-white/30"
+                                          placeholder={`URL do jogo ${i + 1}`}
+                                        />
+                                        <button
+                                            onClick={() => handleImageUploadTrigger('PROVIDER', 'thumbnails', i)}
+                                            className="p-1.5 rounded-full shrink-0 opacity-80 group-hover:opacity-100 transition-opacity" style={{ background: UI.fill, color: UI.ink }}
+                                            title="Enviar miniatura" aria-label="Enviar miniatura"
+                                        >
+                                            <Upload size={12} />
+                                        </button>
+                                        <button
+                                            onClick={() => handleRemoveThumbnail(i)}
+                                            className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white shrink-0 opacity-60 group-hover:opacity-100 transition-all"
+                                            title="Remover" aria-label="Remover"
+                                        >
+                                            <X size={12} />
+                                        </button>
+                                    </div>
+                                ))}
+                            </div>
+                        </PanelSection>
+
+                        {/* COMPOSIÇÃO — Gator logo + title + logo box as one block */}
+                        <PanelSection
+                            title="Composição" icon={<Layers size={14}/>}
+                            onReset={() => {
+                                setProviderData(prev => ({...prev, compositionScale: 1, titleBoxGap: 0, logoScale: 1, logoBoxRadius: 40}));
+                                updateGridConfig('textX', 0); updateGridConfig('textY', 0); updateGridConfig('textScale', 1);
+                            }}
+                        >
                             <SliderRow
-                                label="Tamanho do Logo" dense={false}
+                                label="Escala geral" dense={false}
+                                min={40} max={250} step={5} suffix="%"
+                                value={Math.round((providerData.compositionScale ?? 1) * 100)}
+                                onChange={(v) => setProviderData({...providerData, compositionScale: v / 100})}
+                            />
+                            <div className="grid grid-cols-2 gap-2">
+                                <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-300} max={300} step={5} suffix="px"
+                                    value={activeGridConfig.textX || 0} onChange={(v) => updateGridConfig('textX', v)} />
+                                <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-300} max={300} step={5} suffix="px"
+                                    value={activeGridConfig.textY || 0} onChange={(v) => updateGridConfig('textY', v)} />
+                            </div>
+                            <SubLabel>Título</SubLabel>
+                            <SliderRow
+                                label="Tamanho do título" dense={false}
+                                min={50} max={300} step={10} suffix="%"
+                                value={Math.round((activeGridConfig.textScale || 1) * 100)}
+                                onChange={(v) => updateGridConfig('textScale', v / 100)}
+                            />
+                            <SliderRow
+                                label="Espaço título ↔ caixa" dense={false}
+                                min={-80} max={300} step={5} suffix="px"
+                                value={providerData.titleBoxGap || 0}
+                                onChange={(v) => setProviderData({...providerData, titleBoxGap: v})}
+                            />
+                            <SubLabel>Caixa do logo</SubLabel>
+                            <SliderRow
+                                label="Tamanho do logo" dense={false}
                                 min={20} max={200} step={10} suffix="%"
                                 value={Math.round((providerData.logoScale || 1) * 100)}
                                 onChange={(v) => setProviderData({...providerData, logoScale: v / 100})}
                             />
                             <SliderRow
-                                label="Suavização da Caixa" dense={false}
+                                label="Arredondamento" dense={false}
                                 min={0} max={150} step={2} suffix="px"
                                 value={providerData.logoBoxRadius ?? 40}
                                 onChange={(v) => setProviderData({...providerData, logoBoxRadius: v})}
                             />
-                        </div>
+                        </PanelSection>
 
-                        {/* Paint the logo white — for dark/single-color logos that
-                            would otherwise vanish against the dark logo box. */}
-                        <label className="flex items-center justify-between cursor-pointer px-1">
-                            <span className="text-xs text-slate-400">Logo em Branco</span>
-                            <ThemeSwitch
-                                isDarkMode={!!providerData.logoWhite}
-                                toggle={() => setProviderData({...providerData, logoWhite: !providerData.logoWhite})}
+                        {/* LOGO SALSA GATOR */}
+                        <PanelSection
+                            title="Logo Salsa Gator" icon={<Sparkles size={14}/>}
+                            onReset={() => setProviderData(prev => ({...prev, gatorLogoScale: 1, gatorLogoX: 0, gatorLogoY: 0}))}
+                        >
+                            <SliderRow
+                                label="Tamanho" dense={false}
+                                min={50} max={300} step={5} suffix="%"
+                                value={Math.round((providerData.gatorLogoScale ?? 1) * 100)}
+                                onChange={(v) => setProviderData({...providerData, gatorLogoScale: v / 100})}
                             />
-                        </label>
-
-                        {/* COMPOSITION — everything that moves/sizes the whole
-                            Gator logo + title + provider logo box block together. */}
-                        <div className="mt-6 border-t border-white/10 pt-4">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-1 flex items-center gap-2" style={{ color: UI.muted }}><Layers size={16}/> Composição</h3>
-                            <p className="text-[10px] text-slate-500 leading-relaxed mb-3">
-                                Logo Salsa Gator + texto "NEW PROVIDER" + caixa com o logo do provedor.
-                            </p>
-                            <div className="px-1 space-y-3">
-                                <SliderRow
-                                    label="Escala da Composição" dense={false}
-                                    min={40} max={250} step={5} suffix="%"
-                                    value={Math.round((providerData.compositionScale ?? 1) * 100)}
-                                    onChange={(v) => setProviderData({...providerData, compositionScale: v / 100})}
-                                />
-                                <SliderRow
-                                    label="Composição X" dense={false} icon={<Move size={12}/>}
-                                    min={-300} max={300} step={5} suffix="px"
-                                    value={activeGridConfig.textX || 0}
-                                    onChange={(v) => updateGridConfig('textX', v)}
-                                />
-                                <SliderRow
-                                    label="Composição Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                    min={-300} max={300} step={5} suffix="px"
-                                    value={activeGridConfig.textY || 0}
-                                    onChange={(v) => updateGridConfig('textY', v)}
-                                />
-                                <SliderRow
-                                    label="Tamanho do Texto" dense={false}
-                                    min={50} max={300} step={10} suffix="%"
-                                    value={Math.round((activeGridConfig.textScale || 1) * 100)}
-                                    onChange={(v) => updateGridConfig('textScale', v / 100)}
-                                />
-                                {/* Spacing between the "NEW PROVIDER" title and the box
-                                    holding the provider logo. 0 = the format's default. */}
-                                <SliderRow
-                                    label="Espaço Texto ↔ Logo" dense={false}
-                                    min={-80} max={300} step={5} suffix="px"
-                                    value={providerData.titleBoxGap || 0}
-                                    onChange={(v) => setProviderData({...providerData, titleBoxGap: v})}
-                                />
+                            <div className="grid grid-cols-2 gap-2">
+                                <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-400} max={400} step={5} suffix="px"
+                                    value={providerData.gatorLogoX || 0} onChange={(v) => setProviderData({...providerData, gatorLogoX: v})} />
+                                <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-400} max={400} step={5} suffix="px"
+                                    value={providerData.gatorLogoY || 0} onChange={(v) => setProviderData({...providerData, gatorLogoY: v})} />
                             </div>
-                        </div>
+                        </PanelSection>
 
-                        {/* SALSA GATOR LOGO — its own size/position, independent of
-                            the provider's logo sized in the section above. */}
-                        <div className="mt-6 border-t border-white/10 pt-4">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-3 flex items-center gap-2" style={{ color: UI.muted }}><Sparkles size={16}/> Logo Salsa Gator</h3>
-                            <div className="px-1 space-y-3">
-                                <SliderRow
-                                    label="Tamanho" dense={false}
-                                    min={50} max={300} step={5} suffix="%"
-                                    value={Math.round((providerData.gatorLogoScale ?? 1) * 100)}
-                                    onChange={(v) => setProviderData({...providerData, gatorLogoScale: v / 100})}
-                                />
-                                <SliderRow
-                                    label="Gator X" dense={false} icon={<Move size={12}/>}
-                                    min={-400} max={400} step={5} suffix="px"
-                                    value={providerData.gatorLogoX || 0}
-                                    onChange={(v) => setProviderData({...providerData, gatorLogoX: v})}
-                                />
-                                <SliderRow
-                                    label="Gator Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                    min={-400} max={400} step={5} suffix="px"
-                                    value={providerData.gatorLogoY || 0}
-                                    onChange={(v) => setProviderData({...providerData, gatorLogoY: v})}
-                                />
-                            </div>
-                        </div>
-
-                        {/* BACKGROUND ASSET */}
-                        <div className="mt-6 border-t border-white/10 pt-4">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-3 flex items-center gap-2" style={{ color: UI.muted }}><ImageIcon size={16}/> Asset de Fundo</h3>
-                            <p className="text-[10px] text-slate-500 leading-relaxed mb-3">
-                                PNG ou SVG posicionado acima das esferas e atrás do grid de jogos e do logo.
-                            </p>
-
-                            <div className={`flex items-center px-3 py-2.5 rounded-lg border border-transparent bg-[#262626] gap-2`}>
-                               <ImageIcon size={16} className="opacity-40 text-white shrink-0" />
-                               <input
-                                 value={providerData.bgAsset}
-                                 onChange={(e) => setProviderData({...providerData, bgAsset: e.target.value})}
-                                 className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30"
-                                 placeholder="URL do asset (PNG/SVG)"
-                               />
-                               <button
-                                  onClick={() => handleImageUploadTrigger('PROVIDER', 'bgAsset')}
-                                  className="p-1.5 rounded-full hover:opacity-90 shrink-0" style={{ background: UI.fill, color: UI.ink }}
-                                  title="Enviar asset (PNG/SVG)" aria-label="Enviar asset (PNG/SVG)"
-                               >
-                                  <Upload size={14} />
-                               </button>
-                               {providerData.bgAsset && (
-                                   <button
-                                      onClick={() => setProviderData({...providerData, bgAsset: ''})}
-                                      className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white shrink-0 transition-all"
-                                      title="Remover asset" aria-label="Remover asset"
-                                   >
-                                      <X size={14} />
-                                   </button>
-                               )}
-                            </div>
-
-                            {providerData.bgAsset && (
-                                <div className="mt-4 space-y-3 px-1">
-                                    <SliderRow
-                                        label="Tamanho do Asset" dense={false}
-                                        min={10} max={800} step={5} suffix="%"
-                                        value={Math.round((providerData.bgAssetScale ?? 1) * 100)}
-                                        onChange={(v) => setProviderData({...providerData, bgAssetScale: v / 100})}
-                                    />
-                                    <SliderRow
-                                        label="Rotação" dense={false} icon={<RotateCw size={12}/>}
-                                        min={-180} max={180} step={1} suffix="°"
-                                        value={providerData.bgAssetRotate || 0}
-                                        onChange={(v) => setProviderData({...providerData, bgAssetRotate: v})}
-                                    />
-                                    <SliderRow
-                                        label="Asset X" dense={false} icon={<Move size={12}/>}
-                                        min={-1200} max={1200} step={10} suffix="px"
-                                        value={providerData.bgAssetX || 0}
-                                        onChange={(v) => setProviderData({...providerData, bgAssetX: v})}
-                                    />
-                                    <SliderRow
-                                        label="Asset Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                        min={-1200} max={1200} step={10} suffix="px"
-                                        value={providerData.bgAssetY || 0}
-                                        onChange={(v) => setProviderData({...providerData, bgAssetY: v})}
-                                    />
-                                    <button
-                                        onClick={() => setProviderData({...providerData, bgAssetScale: 1, bgAssetX: 0, bgAssetY: 0, bgAssetRotate: 0})}
-                                        className="w-full py-2 rounded-xl text-xs font-medium bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-                                    >
-                                        Redefinir posição, tamanho e rotação
-                                    </button>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* BACKGROUND SPHERES */}
-                        <div className="mt-6 border-t border-white/10 pt-4">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-3 flex items-center gap-2" style={{ color: UI.muted }}><Circle size={16}/> Esferas do Fundo</h3>
-                            <div className="px-1 space-y-3">
-                                <SliderRow
-                                    label="Desfoque" dense={false}
-                                    min={0} max={60} step={1} suffix="px"
-                                    value={providerData.sphereBlur || 0}
-                                    onChange={(v) => setProviderData({...providerData, sphereBlur: v})}
-                                />
-
-                                <div className="text-[10px] text-slate-500 uppercase tracking-wider pt-2">Esfera 1 (superior esquerda)</div>
-                                <SliderRow
-                                    label="Esfera 1 X" dense={false} icon={<Move size={12}/>}
-                                    min={-800} max={800} step={5} suffix="px"
-                                    value={providerData.sphere1X || 0}
-                                    onChange={(v) => setProviderData({...providerData, sphere1X: v})}
-                                />
-                                <SliderRow
-                                    label="Esfera 1 Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                    min={-800} max={800} step={5} suffix="px"
-                                    value={providerData.sphere1Y || 0}
-                                    onChange={(v) => setProviderData({...providerData, sphere1Y: v})}
-                                />
-
-                                <div className="text-[10px] text-slate-500 uppercase tracking-wider pt-2">Esfera 2 (inferior direita)</div>
-                                <SliderRow
-                                    label="Esfera 2 X" dense={false} icon={<Move size={12}/>}
-                                    min={-800} max={800} step={5} suffix="px"
-                                    value={providerData.sphere2X || 0}
-                                    onChange={(v) => setProviderData({...providerData, sphere2X: v})}
-                                />
-                                <SliderRow
-                                    label="Esfera 2 Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                    min={-800} max={800} step={5} suffix="px"
-                                    value={providerData.sphere2Y || 0}
-                                    onChange={(v) => setProviderData({...providerData, sphere2Y: v})}
-                                />
-
-                                <button
-                                    onClick={() => setProviderData({...providerData, sphere1X: 0, sphere1Y: 0, sphere2X: 0, sphere2Y: 0})}
-                                    className="w-full py-2 rounded-xl text-xs font-medium bg-white/5 text-slate-400 hover:text-white hover:bg-white/10 transition-colors"
-                                >
-                                    Redefinir posição das esferas
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* GRID ADJUSTMENTS */}
-                        <div className="mt-6 border-t border-white/10 pt-4">
-                            <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] mb-3 flex items-center gap-2" style={{ color: UI.muted }}><Grid size={16}/> Grid de Jogos</h3>
-
-                            {/* Grid Scale */}
-                             <div className="mb-4 px-1">
-                                <SliderRow
-                                    label="Grid Scale" dense={false}
-                                    min={50} max={200} step={5} suffix="%"
-                                    value={Math.round((activeGridConfig.scale || 1) * 100)}
-                                    onChange={(v) => updateGridConfig('scale', v / 100)}
-                                />
-                            </div>
-
-                            {/* Columns */}
-                            <div className="mb-4">
-                                <label className="text-xs text-slate-400 mb-2 block">Columns</label>
-                                <div className="flex gap-1">
+                        {/* GRID DE JOGOS — per format */}
+                        <PanelSection
+                            title="Grid de jogos" icon={<Grid size={14}/>}
+                            onReset={() => {
+                                (['columns', 'x', 'y', 'rotateX', 'rotateY', 'rotateZ'] as const).forEach(f => updateGridConfig(f, 0));
+                                updateGridConfig('scale', 1);
+                            }}
+                        >
+                            <SliderRow
+                                label="Tamanho" dense={false}
+                                min={50} max={200} step={5} suffix="%"
+                                value={Math.round((activeGridConfig.scale || 1) * 100)}
+                                onChange={(v) => updateGridConfig('scale', v / 100)}
+                            />
+                            <div>
+                                <SubLabel>Colunas</SubLabel>
+                                <div className="flex gap-1 mt-2">
                                     {[0, 2, 3, 4, 5, 6].map(num => (
-                                        <button 
+                                        <button
                                             key={num}
                                             onClick={() => updateGridConfig('columns', num)}
                                             className="flex-1 py-1.5 rounded-full text-xs font-semibold transition-colors"
@@ -3082,102 +3013,95 @@ export default function App() {
                                     ))}
                                 </div>
                             </div>
-
-                            {/* Position */}
-                            <div className="space-y-3 mb-4">
-                                <SliderRow
-                                    label="Position X" dense={false} icon={<Move size={12}/>}
-                                    min={-300} max={300} step={5} suffix="px"
-                                    value={activeGridConfig.x}
-                                    onChange={(v) => updateGridConfig('x', v)}
-                                />
-                                <SliderRow
-                                    label="Position Y" dense={false} icon={<Move size={12} className="rotate-90"/>}
-                                    min={-300} max={300} step={5} suffix="px"
-                                    value={activeGridConfig.y}
-                                    onChange={(v) => updateGridConfig('y', v)}
-                                />
+                            <SubLabel>Posição</SubLabel>
+                            <div className="grid grid-cols-2 gap-2">
+                                <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-300} max={300} step={5} suffix="px"
+                                    value={activeGridConfig.x} onChange={(v) => updateGridConfig('x', v)} />
+                                <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-300} max={300} step={5} suffix="px"
+                                    value={activeGridConfig.y} onChange={(v) => updateGridConfig('y', v)} />
                             </div>
-
-                            {/* Rotation */}
-                            <div className="space-y-3">
-                                <label className="text-xs text-slate-400 flex items-center gap-1 mb-2"><Rotate3D size={12}/> 3D Rotation</label>
-                                <div className="grid grid-cols-3 gap-2">
-                                    <div>
-                                        <div className="text-[10px] text-center text-slate-500 mb-1">X</div>
-                                        <input 
-                                            type="range" min="-180" max="180" step="1"
-                                            value={activeGridConfig.rotateX}
-                                            onChange={(e) => updateGridConfig('rotateX', parseInt(e.target.value))}
-                                            className="styled-slider w-full"
-                                        />
-                                    </div>
-                                    <div>
-                                        <div className="text-[10px] text-center text-slate-500 mb-1">Y</div>
-                                        <input 
-                                            type="range" min="-180" max="180" step="1"
-                                            value={activeGridConfig.rotateY}
-                                            onChange={(e) => updateGridConfig('rotateY', parseInt(e.target.value))}
-                                            className="styled-slider w-full"
-                                        />
-                                    </div>
-                                    <div>
-                                        <div className="text-[10px] text-center text-slate-500 mb-1">Z</div>
-                                        <input 
-                                            type="range" min="-180" max="180" step="1"
-                                            value={activeGridConfig.rotateZ}
-                                            onChange={(e) => updateGridConfig('rotateZ', parseInt(e.target.value))}
-                                            className="styled-slider w-full"
-                                        />
-                                    </div>
-                                </div>
-                                <button 
-                                    onClick={() => updateGridConfig('scale', 1) /* Reset logic simplified for just one field as example, full reset needs setProviderData */}
-                                    className="w-full text-[10px] text-slate-500 hover:text-white py-1 mt-2 text-center"
-                                >
-                                    Reset Grid
-                                </button>
-                            </div>
-                        </div>
-
-                        {/* Thumbnails */}
-                        <div className="flex items-center justify-between mt-4 mb-2 border-t border-white/10 pt-4">
-                           <h3 className="text-[10px] font-semibold uppercase tracking-[0.14em] flex items-center gap-2" style={{ color: UI.muted }}><ImageIcon size={16}/> Game Thumbnails</h3>
-                           <button onClick={handleAddThumbnail} className="text-xs px-2 py-1 rounded-full flex items-center gap-1 hover:opacity-90 transition-opacity" style={{ background: UI.fill, color: UI.ink }}>
-                              <Plus size={12}/> Add
-                           </button>
-                        </div>
-                        <div className="space-y-2">
-                            {providerData.thumbnails.map((thumb, i) => (
-                                <div key={i} className={`flex items-center px-4 py-2 rounded-xl border bg-white/5 border-white/5 gap-2 group hover:bg-white/10 transition-colors`}>
-                                    <span className="text-[10px] text-white/40 font-mono w-4">{i + 1}</span>
-                                    <input 
-                                      value={thumb} 
-                                      onChange={(e) => {
-                                          const newThumbs = [...providerData.thumbnails];
-                                          newThumbs[i] = e.target.value;
-                                          setProviderData({...providerData, thumbnails: newThumbs});
-                                      }} 
-                                      className="bg-transparent outline-none w-full text-xs font-medium text-white placeholder:text-white/30" 
-                                      placeholder={`Game ${i + 1} URL`} 
-                                    />
-                                    <button 
-                                        onClick={() => handleImageUploadTrigger('PROVIDER', 'thumbnails', i)} 
-                                        className="p-1.5 rounded-full shrink-0 opacity-80 group-hover:opacity-100 transition-opacity" style={{ background: UI.fill, color: UI.ink }}
-                                        title="Upload Thumbnail" aria-label="Upload Thumbnail"
-                                    >
-                                        <Upload size={12} />
-                                    </button>
-                                    <button 
-                                        onClick={() => handleRemoveThumbnail(i)}
-                                        className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white shrink-0 opacity-60 group-hover:opacity-100 transition-all"
-                                        title="Remove" aria-label="Remove"
-                                    >
-                                        <X size={12} />
-                                    </button>
-                                </div>
+                            <SubLabel>Rotação 3D</SubLabel>
+                            {(['rotateX', 'rotateY', 'rotateZ'] as const).map(axis => (
+                                <SliderRow
+                                    key={axis}
+                                    label={`Eixo ${axis.slice(-1)}`} icon={<Rotate3D size={12}/>} dense={false}
+                                    min={-180} max={180} step={1} suffix="°"
+                                    value={activeGridConfig[axis] || 0}
+                                    onChange={(v) => updateGridConfig(axis, v)}
+                                />
                             ))}
-                        </div>
+                        </PanelSection>
+
+                        {/* FUNDO — decorative asset + spheres */}
+                        <PanelSection
+                            title="Fundo" icon={<Circle size={14}/>}
+                            onReset={() => setProviderData(prev => ({...prev, bgAssetScale: 1, bgAssetX: 0, bgAssetY: 0, bgAssetRotate: 0, sphereBlur: 0, sphere1X: 0, sphere1Y: 0, sphere2X: 0, sphere2Y: 0}))}
+                        >
+                            <SubLabel>Imagem decorativa (PNG/SVG)</SubLabel>
+                            <div className="flex items-center px-3 py-2.5 rounded-lg bg-[#262626] gap-2">
+                               <ImageIcon size={16} className="opacity-40 text-white shrink-0" />
+                               <input
+                                 value={providerData.bgAsset}
+                                 onChange={(e) => setProviderData({...providerData, bgAsset: e.target.value})}
+                                 className="bg-transparent outline-none w-full text-sm font-medium text-white placeholder:text-white/30"
+                                 placeholder="URL da imagem"
+                               />
+                               <button
+                                  onClick={() => handleImageUploadTrigger('PROVIDER', 'bgAsset')}
+                                  className="p-1.5 rounded-full hover:opacity-90 shrink-0" style={{ background: UI.fill, color: UI.ink }}
+                                  title="Enviar imagem" aria-label="Enviar imagem"
+                               >
+                                  <Upload size={14} />
+                               </button>
+                               {providerData.bgAsset && (
+                                   <button
+                                      onClick={() => setProviderData({...providerData, bgAsset: ''})}
+                                      className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500 text-red-400 hover:text-white shrink-0 transition-all"
+                                      title="Remover imagem" aria-label="Remover imagem"
+                                   >
+                                      <X size={14} />
+                                   </button>
+                               )}
+                            </div>
+                            {providerData.bgAsset && (
+                                <>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <SliderRow label="Tam." dense={false} min={10} max={800} step={5} suffix="%"
+                                            value={Math.round((providerData.bgAssetScale ?? 1) * 100)} onChange={(v) => setProviderData({...providerData, bgAssetScale: v / 100})} />
+                                        <SliderRow label="Rot." icon={<RotateCw size={12}/>} dense={false} min={-180} max={180} step={1} suffix="°"
+                                            value={providerData.bgAssetRotate || 0} onChange={(v) => setProviderData({...providerData, bgAssetRotate: v})} />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-1200} max={1200} step={10} suffix="px"
+                                            value={providerData.bgAssetX || 0} onChange={(v) => setProviderData({...providerData, bgAssetX: v})} />
+                                        <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-1200} max={1200} step={10} suffix="px"
+                                            value={providerData.bgAssetY || 0} onChange={(v) => setProviderData({...providerData, bgAssetY: v})} />
+                                    </div>
+                                </>
+                            )}
+
+                            <SubLabel>Esferas</SubLabel>
+                            <SliderRow
+                                label="Desfoque" dense={false}
+                                min={0} max={60} step={1} suffix="px"
+                                value={providerData.sphereBlur || 0}
+                                onChange={(v) => setProviderData({...providerData, sphereBlur: v})}
+                            />
+                            <div className="text-[10px] text-slate-500 px-1">Superior esquerda</div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-800} max={800} step={5} suffix="px"
+                                    value={providerData.sphere1X || 0} onChange={(v) => setProviderData({...providerData, sphere1X: v})} />
+                                <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-800} max={800} step={5} suffix="px"
+                                    value={providerData.sphere1Y || 0} onChange={(v) => setProviderData({...providerData, sphere1Y: v})} />
+                            </div>
+                            <div className="text-[10px] text-slate-500 px-1">Inferior direita</div>
+                            <div className="grid grid-cols-2 gap-2">
+                                <SliderRow label="X" icon={<Move size={12}/>} dense={false} min={-800} max={800} step={5} suffix="px"
+                                    value={providerData.sphere2X || 0} onChange={(v) => setProviderData({...providerData, sphere2X: v})} />
+                                <SliderRow label="Y" icon={<Move size={12} className="rotate-90"/>} dense={false} min={-800} max={800} step={5} suffix="px"
+                                    value={providerData.sphere2Y || 0} onChange={(v) => setProviderData({...providerData, sphere2Y: v})} />
+                            </div>
+                        </PanelSection>
                    </div>
                ) : (
                    /* Standard Employee List/Detail Logic */

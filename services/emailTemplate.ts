@@ -390,7 +390,7 @@ const getSpheresHtml = (
           height: 100%;
           border-radius: 50%; -webkit-clip-path: circle(49.8% at 50% 50%); clip-path: circle(49.8% at 50% 50%);
           background: radial-gradient(circle at 30% 30%, #17261d 0%, #191e1b 100%);
-          box-shadow: 0 0 30px #264743, inset 0 0 40px #264743;
+          box-shadow: 0 0 30px #264743, inset 0 0 40px #264743, inset 0 0 0 1.5px rgba(94,214,170,0.45), inset 0 0 14px rgba(94,214,170,0.25);
           overflow: hidden;
         ">
            ${noise}
@@ -403,7 +403,7 @@ const getSpheresHtml = (
           height: 100%;
           border-radius: 50%; -webkit-clip-path: circle(49.8% at 50% 50%); clip-path: circle(49.8% at 50% 50%);
           background: radial-gradient(circle at 70% 70%, #17261d 0%, #191e1b 100%);
-          box-shadow: 0 0 30px #264743, inset 0 0 40px #264743;
+          box-shadow: 0 0 30px #264743, inset 0 0 40px #264743, inset 0 0 0 1.5px rgba(94,214,170,0.45), inset 0 0 14px rgba(94,214,170,0.25);
           overflow: hidden;
         ">
            ${noise}
@@ -711,7 +711,7 @@ const generateNewProviderTemplate = (employee: Employee, format: ProviderFormat)
     const background = `linear-gradient(135deg, #1e4d42 0%, #0a261f 100%)`;
     
     // Provider Logo Placeholder
-    const providerLogo = employee.providerLogo || 'https://via.placeholder.com/300x150?text=LOGO';
+    const providerLogo = employee.providerLogo || '';
     
     // Game Thumbnails (Default if missing)
     let thumbnails = (employee.gameThumbnails && employee.gameThumbnails.length > 0) 
@@ -781,15 +781,14 @@ const generateNewProviderTemplate = (employee: Employee, format: ProviderFormat)
     gridRenderList.forEach((thumb, i) => {
         if (!thumb) return;
         gridHtml += `
-            <div style="
+            <div data-np="game-${i}" style="
                 width: 100%; 
                 aspect-ratio: 2/3; 
-                background-image: url('${thumb}'); 
-                background-size: cover; 
-                background-position: center; 
-                border-radius: 8px; 
-                box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-                border: 1px solid rgba(255,255,255,0.1);
+                background-image: linear-gradient(160deg, rgba(255,255,255,0.14) 0%, rgba(255,255,255,0) 38%), url('${thumb}');
+                background-size: cover;
+                background-position: center;
+                border-radius: 12px;
+                border: 1px solid rgba(255,255,255,0.16);
             "></div>
         `;
     });
@@ -987,9 +986,16 @@ const generateNewProviderTemplate = (employee: Employee, format: ProviderFormat)
         transform: ${finalWrapperTransform};
     `;
 
+    // Fewer cards than columns (e.g. while they're added one by one): keep each
+    // card at its full-grid width and center the row instead of stretching them.
+    const shownCards = gridRenderList.filter(Boolean).length;
+    const gridTracks = shownCards > 0 && shownCards < cols
+        ? `repeat(${shownCards}, calc((100% - ${cols - 1} * ${gridGap}) / ${cols}))`
+        : `repeat(${cols}, 1fr)`;
     const gridStyle = `
         display: grid;
-        grid-template-columns: repeat(${cols}, 1fr);
+        grid-template-columns: ${gridTracks};
+        justify-content: center;
         gap: ${gridGap};
         width: 100%; 
         transform: ${gridTransform}; 
@@ -1064,20 +1070,28 @@ const generateNewProviderTemplate = (employee: Employee, format: ProviderFormat)
     const logoBox = `
         <div style="display: flex; flex-direction: column; align-items: ${contentAlign}; gap: ${logoGap};">
             ${gatorLogo}
-            <h2 style="font-family: 'Orkney', sans-serif; font-size: ${titleSize}; color: white; margin: 0; letter-spacing: 1px; line-height: 1; padding-left: 5px; text-align: ${textAlignment}; white-space: nowrap;">
-                <span style="font-weight: 300;">NEW</span> <span style="font-weight: 700;">PROVIDER</span>
+            <h2 style="font-family: 'Orkney', sans-serif; font-size: ${titleSize}; color: white; margin: 0; line-height: 1; padding-left: 5px; text-align: ${textAlignment}; white-space: nowrap;">
+                <span style="font-weight: 300; letter-spacing: 0.08em; color: rgba(255,255,255,0.72);">NEW</span> <span style="font-weight: 700; letter-spacing: 0.01em;">PROVIDER</span>
             </h2>
-            <div style="
-                background: #0f281e;
+            <!-- Glass box: gradient fill + gradient rim (light top, dark bottom), no drop shadow -->
+            <div data-np="logo" style="
+                position: relative;
+                overflow: hidden;
+                background:
+                    linear-gradient(165deg, rgba(255,255,255,0.09) 0%, rgba(255,255,255,0.02) 45%, rgba(0,0,0,0.12) 100%) padding-box,
+                    linear-gradient(#0f281e, #0f281e) padding-box,
+                    linear-gradient(180deg, rgba(160,240,210,0.45) 0%, rgba(160,240,210,0.08) 55%, rgba(0,0,0,0.25) 100%) border-box;
+                border: 1.5px solid transparent;
                 padding: ${logoBoxPadding};
                 border-radius: ${logoBoxRadius}px;
-                box-shadow: 0 20px 50px rgba(0,0,0,0.5), 0 0 30px #264743, inset 0 0 20px #264743;
-                border: 1px solid #264743;
                 display: flex; align-items: center; justify-content: center;
                 min-width: ${logoBoxMinWidth};
                 ${titleBoxGap ? `margin-top: ${titleBoxGap}px;` : ''}
             ">
-                <img alt="" src="${providerLogo}" style="width: ${logoImgMaxWidth}; height: auto; object-fit: contain; display: block;${logoWhiteFilter}" />
+                <div style="position: absolute; inset: 0; background: linear-gradient(115deg, rgba(255,255,255,0) 30%, rgba(255,255,255,0.07) 42%, rgba(255,255,255,0) 54%); pointer-events: none;"></div>
+                ${providerLogo
+                    ? `<img alt="" src="${providerLogo}" style="position: relative; width: ${logoImgMaxWidth}; height: auto; object-fit: contain; display: block;${logoWhiteFilter}" />`
+                    : `<div style="position: relative; width: ${logoImgMaxWidth}; aspect-ratio: 2/1; border: 2px dashed rgba(160,240,210,0.35); border-radius: ${Math.max(8, logoBoxRadius / 2)}px; display: flex; align-items: center; justify-content: center; font-family: 'Orkney', sans-serif; font-weight: 300; letter-spacing: 0.3em; font-size: calc(${logoImgMaxWidth} / 9); color: rgba(255,255,255,0.45);">LOGO</div>`}
             </div>
         </div>
     `;
@@ -1085,15 +1099,43 @@ const generateNewProviderTemplate = (employee: Employee, format: ProviderFormat)
     return `
     <div id="capture-target" style="width: ${dims.w}px; height: ${dims.h}px; background: ${background}; position: relative; overflow: hidden; box-sizing: border-box;">
        ${noise}
+       <!-- Fluid wave: one curved shape in the background's greens that runs
+            off the bottom edge (no lower contour), with a green glow on its crest (spheres share it) -->
+       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none;" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+             <linearGradient id="np-wave-fill" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="#25594b"/>
+                <stop offset="45%" stop-color="#16392f"/>
+                <stop offset="100%" stop-color="#0a261f"/>
+             </linearGradient>
+             <linearGradient id="np-wave-line" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#5ed6aa" stop-opacity="0.15"/>
+                <stop offset="50%" stop-color="#5ed6aa" stop-opacity="0.7"/>
+                <stop offset="100%" stop-color="#5ed6aa" stop-opacity="0.15"/>
+             </linearGradient>
+             <filter id="np-wave-glow" x="-10%" y="-50%" width="120%" height="200%">
+                <feGaussianBlur stdDeviation="6"/>
+             </filter>
+          </defs>
+          <path d="M0,560 C180,430 340,700 560,560 C760,430 870,470 1000,400 L1000,1000 L0,1000 Z" fill="url(#np-wave-fill)" fill-opacity="0.75"/>
+          <path d="M0,560 C180,430 340,700 560,560 C760,430 870,470 1000,400" fill="none" stroke="#5ed6aa" stroke-opacity="0.35" stroke-width="10" filter="url(#np-wave-glow)"/>
+          <path d="M0,560 C180,430 340,700 560,560 C760,430 870,470 1000,400" fill="none" stroke="url(#np-wave-line)" stroke-width="1.5" vector-effect="non-scaling-stroke"/>
+       </svg>
        ${spheres}
        ${bgAssetHtml}
-       <!-- Removed Watermark Logo -->
+       <!-- Scene light: soft teal glow behind the title block -->
+       <div style="position: absolute; inset: 0; z-index: 3; pointer-events: none; background: radial-gradient(ellipse ${contentAlign === 'center' ? '60% 45% at 50% 38%' : '45% 70% at 22% 50%'}, rgba(94,214,170,0.16) 0%, rgba(94,214,170,0.05) 45%, rgba(94,214,170,0) 75%);"></div>
 
        <div style="${gridWrapperStyle}">
-           <div style="${gridStyle}">
+           <div data-np="grid" style="${gridStyle}">
                ${gridHtml}
            </div>
        </div>
+
+       <!-- Grid melts into the background instead of a hard cut -->
+       <div style="position: absolute; left: 0; right: 0; bottom: 0; height: ${contentAlign === 'center' ? '22%' : '30%'}; z-index: 12; pointer-events: none; background: linear-gradient(180deg, rgba(10,38,31,0) 0%, rgba(10,38,31,0.85) 100%);"></div>
+       <!-- Vignette: pulls the eye to the center -->
+       <div style="position: absolute; inset: 0; z-index: 15; pointer-events: none; background: radial-gradient(ellipse 85% 85% at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,0.35) 100%);"></div>
 
        <div style="${logoContainerStyle}">
            ${logoBox}
